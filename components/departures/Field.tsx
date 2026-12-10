@@ -5,6 +5,7 @@ import { Departure } from '../../types/departures.type';
 import { Glass } from '../Glass';
 import { useThemeColor } from '../Themed';
 import { Headsign } from './Headsign';
+import { LiveActivityButton } from './LiveActivityButton';
 import { Route } from './Route';
 import { TimeText } from './TimeText';
 
@@ -40,6 +41,7 @@ export function Field({ departure }: FieldProps) {
         <Route style={style} alert={alert} />
         <Headsign headsign={headsign} />
         <TimeText departureText={departureText} isDelayed={isDelayed} />
+        <LiveActivityButton departure={departure} />
       </Pressable>
     </Glass>
   );

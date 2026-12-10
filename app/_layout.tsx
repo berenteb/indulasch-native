@@ -6,6 +6,7 @@ import { useEffect } from 'react';
 import { useColorScheme } from 'react-native';
 import { QueryClient, QueryClientProvider } from 'react-query';
 
+import { LiveActivityProvider } from '../components/LiveActivityContext';
 import { LocationProvider } from '../components/LocationContext';
 import { SettingsProvider } from '../components/SettingsContext';
 
@@ -39,13 +40,15 @@ export default function RootLayout() {
     <QueryClientProvider client={queryClient}>
       <SettingsProvider>
         <LocationProvider>
-          <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
-            <Stack screenOptions={{ headerShown: false }}>
-              <Stack.Screen name='index' />
-              <Stack.Screen name='details' />
-              <Stack.Screen name='settings' />
-            </Stack>
-          </ThemeProvider>
+          <LiveActivityProvider>
+            <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
+              <Stack screenOptions={{ headerShown: false }}>
+                <Stack.Screen name='index' />
+                <Stack.Screen name='details' />
+                <Stack.Screen name='settings' />
+              </Stack>
+            </ThemeProvider>
+          </LiveActivityProvider>
         </LocationProvider>
       </SettingsProvider>
     </QueryClientProvider>
