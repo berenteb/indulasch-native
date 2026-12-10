@@ -1,16 +1,28 @@
 import { MaterialIcons } from '@expo/vector-icons';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
-import { useMemo } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { useEffect, useMemo, useState } from 'react';
+import { ActivityIndicator, ScrollView, StyleSheet, View } from 'react-native';
 
 import { Content } from '../components/Content';
 import { Headsign } from '../components/departures/Headsign';
+import { LiveActivityButton } from '../components/departures/LiveActivityButton';
 import { Route } from '../components/departures/Route';
 import { TimeText } from '../components/departures/TimeText';
+import { useLocationContext } from '../components/LocationContext';
 import { Text, useThemeColor } from '../components/Themed';
 import { VehicleMap } from '../components/VehicleMap';
 import { useDepartures } from '../network/useDepartures';
 import { useTripDetails } from '../network/useTripDetails';
+import { BkkService } from '../services/bkk.service';
+import { departureWithTripTimes, loadStoredActivity } from '../services/liveActivity.service';
+import { Departure } from '../types/departures.type';
+
+const bkkService = new BkkService();
+
+function paramValue(value: string | string[] | undefined) {
+  if (Array.isArray(value)) return value[0];
+  return value;
+}
 
 export default function Details() {
   const textColor = useThemeColor({}, 'primaryText');
@@ -18,24 +30,92 @@ export default function Details() {
   const backgroundColor = useThemeColor({}, 'screenBackground');
   const router = useRouter();
   const params = useLocalSearchParams();
+  const tripId = paramValue(params.departureTripId);
+  const { ready: locationReady, granted, location } = useLocationContext();
   const departures = useDepartures();
-  const tripDetails = useTripDetails(
-    Array.isArray(params.departureTripId) ? params.departureTripId[0] : params.departureTripId
-  );
+  const tripDetails = useTripDetails(tripId);
 
-  const selectedDeparture = useMemo(() => {
-    return departures.data?.departures.find((d) => d.tripId === params.departureTripId);
-  }, [params.departureTripId]);
+  const fromList = useMemo(() => {
+    if (!tripId) return undefined;
+    return departures.data?.departures.find((d) => d.tripId === tripId);
+  }, [tripId, departures.data?.departures]);
 
-  const departureText = departures.data?.departures.find((d) => d.tripId === params.departureTripId)?.departureText;
+  // undefined = still resolving; null = gone → list
+  const [selectedDeparture, setSelectedDeparture] = useState<Departure | null | undefined>(undefined);
+
+  useEffect(() => {
+    if (!tripId) {
+      setSelectedDeparture(null);
+      return;
+    }
+
+    if (fromList) {
+      setSelectedDeparture(fromList);
+      return;
+    }
+
+    if (!locationReady) return;
+
+    const canQueryNearby = granted && !!location;
+    const nearbySettled = !canQueryNearby || departures.isFetched || !!departures.error;
+    if (!nearbySettled) return;
+
+    let cancelled = false;
+    void (async () => {
+      const stored = await loadStoredActivity();
+      if (cancelled) return;
+
+      if (stored?.tripId !== tripId) {
+        setSelectedDeparture(null);
+        return;
+      }
+
+      try {
+        const trip = await bkkService.getTripDeparture(stored.tripId, stored.stopId);
+        if (cancelled) return;
+        if (!trip) {
+          setSelectedDeparture(null);
+          return;
+        }
+        setSelectedDeparture(departureWithTripTimes(stored.departure, trip));
+      } catch {
+        if (!cancelled) setSelectedDeparture(stored.departure);
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [tripId, fromList, locationReady, granted, location, departures.isFetched, departures.error]);
+
+  useEffect(() => {
+    if (selectedDeparture === null) {
+      router.replace('/');
+    }
+  }, [selectedDeparture, router]);
 
   if (!selectedDeparture) {
-    router.back();
-    return null;
+    return (
+      <>
+        <Stack.Screen
+          options={{
+            headerShown: true,
+            title: 'Részletek',
+            headerTintColor: tint,
+            headerTitleStyle: { color: textColor },
+            headerBackTitle: 'Vissza',
+          }}
+        />
+        <View style={[styles.loading, { backgroundColor }]}>
+          <ActivityIndicator color={tint} />
+        </View>
+      </>
+    );
   }
-  const { style, isDelayed, headsign, alert } = selectedDeparture;
+
+  const { style, isDelayed, headsign, alert, departureText } = selectedDeparture;
   const vehicle = tripDetails.data?.entry?.vehicle;
-  const location = vehicle?.location;
+  const vehicleLocation = vehicle?.location;
 
   return (
     <>
@@ -48,6 +128,7 @@ export default function Details() {
           headerTitleStyle: { color: textColor },
           headerLargeTitleStyle: { color: textColor },
           headerBackTitle: 'Vissza',
+          headerRight: () => <LiveActivityButton departure={selectedDeparture} />,
         }}
       />
       <ScrollView
@@ -68,17 +149,15 @@ export default function Details() {
                 <Text style={styles.alertsTitle}>Figyelmeztetések</Text>
               </View>
               {alert.map((a, i) => (
-                <Text style={styles.alertItem} key={i}>
-                  {a}
-                </Text>
+                <Text key={i}>{a}</Text>
               ))}
             </View>
           )}
         </Content>
-        {location && (
+        {vehicleLocation && (
           <Content style={{ height: 300 }}>
             <VehicleMap
-              vehiclePosition={{ latitude: location.lat, longitude: location.lon }}
+              vehiclePosition={{ latitude: vehicleLocation.lat, longitude: vehicleLocation.lon }}
               vehicle={{ style, alert }}
             />
           </Content>
@@ -107,6 +186,11 @@ const styles = StyleSheet.create({
   contentContainer: {
     paddingBottom: 24,
   },
+  loading: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   horizontal: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -129,5 +213,4 @@ const styles = StyleSheet.create({
   alertsTitle: {
     color: 'orange',
   },
-  alertItem: {},
 });

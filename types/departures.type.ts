@@ -12,6 +12,16 @@ export type Departure = {
   isDelayed: boolean;
   departureText: string;
   tripId: string;
+  stopId: string;
+  stopName: string;
+};
+
+/** The current departure of a specific trip from a specific stop. Times are in seconds, `fetchedAt` in ms. */
+export type TripDeparture = {
+  scheduled: number;
+  predicted: number;
+  isDelayed: boolean;
+  fetchedAt: number;
 };
 
 export interface Style {

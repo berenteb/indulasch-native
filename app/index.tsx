@@ -19,7 +19,8 @@ export default function Index() {
   return (
     <Screen style={{ backgroundColor }}>
       <TitleBar>
-        <Logo width={222} height={40} />
+        {/* Shrink before the settings control when Duo's rail leaves a narrow column. */}
+        <Logo width={222} height={40} style={{ flexShrink: 1, maxWidth: '100%' }} />
         <SettingsButton />
       </TitleBar>
       <ScrollView refreshControl={<RefreshControl refreshing={isLoading} onRefresh={() => void refetch()} />}>
