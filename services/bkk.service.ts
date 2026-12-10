@@ -3,7 +3,7 @@ import { decode } from 'html-entities';
 
 import { API_KEY, API_URL } from '../config/configuration';
 import { BkkApiDto, DeparturesData, TripDetailsData } from '../types/bkk.type';
-import { Departure, DepartureDto } from '../types/departures.type';
+import { Departure, DepartureDto, TripDeparture } from '../types/departures.type';
 
 export class BkkService {
   async getDepartures(lat: string, lon: string, radius: number, limit: number) {
@@ -14,7 +14,7 @@ export class BkkService {
     try {
       const { list, references } = apiData.data;
       list?.forEach(({ stopTimes, headsign, routeId }) => {
-        stopTimes?.forEach(({ departureTime, predictedDepartureTime, alertIds, tripId }) => {
+        stopTimes?.forEach(({ departureTime, predictedDepartureTime, alertIds, tripId, stopId }) => {
           const departure: Departure = {
             type: references.routes[routeId].type,
             style: references.routes[routeId].style,
@@ -29,6 +29,8 @@ export class BkkService {
             isDelayed: (predictedDepartureTime || departureTime) - departureTime > 180,
             departureText: '',
             tripId: tripId,
+            stopId: stopId,
+            stopName: references.stops[stopId]?.name ?? '',
           };
           const minutes = Math.floor((departure.predicted * 1000 - Date.now()) / 60000);
 
@@ -45,6 +47,42 @@ export class BkkService {
   async getTripDetails(tripId: string) {
     const apiData = await this.getTripDetailsApiData(tripId);
     return apiData.data;
+  }
+
+  /**
+   * Looks up the current departure time of a trip from a given stop.
+   * Returns `null` when the trip or the stop is no longer in the data, or the departure has already happened.
+   * Throws on network or server errors, so callers can keep the last known state.
+   */
+  async getTripDeparture(tripId: string, stopId: string): Promise<TripDeparture | null> {
+    let apiData: BkkApiDto<TripDetailsData>;
+    try {
+      apiData = await this.getTripDetailsApiData(tripId);
+    } catch (e) {
+      if (axios.isAxiosError(e) && e.response?.status === 404) return null;
+      throw e;
+    }
+    if (apiData.code === 404) return null;
+    if (apiData.code !== 200) throw new Error(`BKK API error: ${apiData.code} ${apiData.text}`);
+
+    const stopTimes = apiData.data?.entry?.stopTimes;
+    if (!stopTimes) return null;
+
+    const nowSeconds = Date.now() / 1000;
+    const upcoming = stopTimes
+      .filter((stopTime) => stopTime.stopId === stopId)
+      .map((stopTime) => ({
+        scheduled: stopTime.departureTime,
+        predicted: stopTime.predictedDepartureTime || stopTime.departureTime,
+      }))
+      .find(({ predicted }) => predicted > nowSeconds);
+    if (!upcoming) return null;
+
+    return {
+      ...upcoming,
+      isDelayed: upcoming.predicted - upcoming.scheduled > 180,
+      fetchedAt: Date.now(),
+    };
   }
 
   private async getDeparturesApiData(lat: string, lon: string, radius: number, limit: number) {

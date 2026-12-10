@@ -5,18 +5,22 @@ import { createContext, PropsWithChildren, useContext, useEffect, useState } fro
 type LocationType = { lat: string; lon: string } | undefined;
 
 type LocationContextType = {
+  /** False until the first permission prompt finishes. */
+  ready: boolean;
   granted: boolean;
   getLocation: () => LocationType;
   location: LocationType;
 };
 
 export const LocationContext = createContext<LocationContextType>({
+  ready: false,
   granted: false,
   getLocation: () => undefined,
   location: undefined,
 });
 
 export function LocationProvider({ children }: PropsWithChildren) {
+  const [ready, setReady] = useState(false);
   const [granted, setGranted] = useState(false);
   const [location, setLocation] = useState<LocationObject>();
   const [locationSubscription, setLocationSubscription] = useState<LocationSubscription>();
@@ -25,6 +29,7 @@ export function LocationProvider({ children }: PropsWithChildren) {
     const setup = async () => {
       const { granted } = await Location.requestForegroundPermissionsAsync();
       setGranted(granted);
+      setReady(true);
       if (!granted) return;
       const subscription = await Location.watchPositionAsync(
         {
@@ -51,6 +56,7 @@ export function LocationProvider({ children }: PropsWithChildren) {
   return (
     <LocationContext.Provider
       value={{
+        ready,
         granted,
         getLocation,
         location: getLocation(),

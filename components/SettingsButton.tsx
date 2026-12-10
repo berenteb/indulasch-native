@@ -27,6 +27,7 @@ const styles = StyleSheet.create({
     borderRadius: 22,
     width: 44,
     height: 44,
+    flexShrink: 0,
   },
   pressable: {
     width: '100%',
