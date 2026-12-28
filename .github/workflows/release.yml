@@ -16,6 +16,8 @@ jobs:
     name: Start EAS release
     needs: checks
     runs-on: ubuntu-latest
+    # main only accepts commits that have been deployed to the staging environment.
+    environment: ${{ github.ref_name == 'main' && 'production' || 'staging' }}
     env:
       # app.config.ts requires these to be set when the EAS CLI reads the project config.
       EXPO_PUBLIC_API_URL: ${{ vars.EXPO_PUBLIC_API_URL }}
