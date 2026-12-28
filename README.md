@@ -38,6 +38,10 @@ An update only ever reaches binaries with the same fingerprint, so JS cannot lan
    new builds for a version that is already released. Build numbers are managed by EAS.
 2. Update `fastlane/release_notes.txt`, the App Store "What's New" text.
 3. Merge to `staging`, test, then merge `staging` to `main`.
+4. Reset `staging` to `main`. `main` only takes squash merges, so the branches drift apart otherwise.
+
+The GitHub job only starts the release, so green there does not mean it reached the stores. Check the run on expo.dev
+before merging to `main`.
 
 If a build succeeds but its submission fails, fix the cause and run `eas submit -p <ios|android> -e <staging|production> --id <build id>`.
 Do not rely on pushing again: the build already exists, so the next run would only publish an update.
