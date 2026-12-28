@@ -1,0 +1,48 @@
+# Used by .eas/workflows/deploy-production.yml. Building and uploading are done by EAS;
+# this only does what EAS cannot: submit an uploaded build for App Review.
+
+APP_ID = "6446441021"
+BUNDLE_ID = "hu.kirdev.indulasch"
+PROCESSING_TIMEOUT = 45 * 60
+
+platform :ios do
+  desc "Submit an uploaded build for App Review and release it automatically once approved"
+  lane :submit_review do
+    app_version = ENV.fetch("APP_VERSION")
+    build_number = ENV.fetch("BUILD_NUMBER")
+
+    # Reads APP_STORE_CONNECT_API_KEY_KEY_ID, _ISSUER_ID and _KEY from the EAS environment.
+    app_store_connect_api_key
+
+    wait_for_build(app_version, build_number)
+
+    upload_to_app_store(
+      app_identifier: BUNDLE_ID,
+      app_version: app_version,
+      build_number: build_number,
+      release_notes: { "default" => File.read("release_notes.txt", encoding: "UTF-8").strip },
+      skip_binary_upload: true,
+      skip_screenshots: true,
+      submit_for_review: true,
+      automatic_release: true,
+      submission_information: { add_id_info_uses_idfa: false },
+      run_precheck_before_submit: false,
+      force: true
+    )
+  end
+end
+
+# upload_to_app_store does not wait for processing when it is given a specific build number.
+def wait_for_build(app_version, build_number)
+  deadline = Time.now + PROCESSING_TIMEOUT
+  loop do
+    build = Spaceship::ConnectAPI::Build.all(app_id: APP_ID, version: app_version, build_number: build_number).first
+    state = build&.processing_state || "NOT_VISIBLE_YET"
+    return if state == "VALID"
+
+    UI.user_error!("Apple rejected build #{build_number}: #{state}") if %w[FAILED INVALID].include?(state)
+    UI.user_error!("Build #{build_number} was still #{state} after 45 minutes") if Time.now > deadline
+    UI.message("Build #{app_version} (#{build_number}) is #{state}, checking again in 30s")
+    sleep(30)
+  end
+end

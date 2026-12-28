@@ -20,25 +20,37 @@
       },
       "channel": "preview"
     },
-    "staging": {
-      "distribution": "internal",
+    "production": {
+      "environment": "production",
+      "autoIncrement": true,
       "ios": {
         "resourceClass": "m-medium"
       },
-      "channel": "staging"
-    },
-    "production": {
-      "android": {
-        "autoIncrement": true
-      },
-      "ios": {
-        "resourceClass": "m-medium",
-        "autoIncrement": true
-      },
       "channel": "production"
+    },
+    "staging": {
+      "extends": "production",
+      "channel": "staging"
     }
   },
   "submit": {
-    "production": {}
+    "staging": {
+      "android": {
+        "track": "beta",
+        "releaseStatus": "completed"
+      },
+      "ios": {
+        "ascAppId": "6446441021"
+      }
+    },
+    "production": {
+      "android": {
+        "track": "production",
+        "releaseStatus": "completed"
+      },
+      "ios": {
+        "ascAppId": "6446441021"
+      }
+    }
   }
 }
