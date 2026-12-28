@@ -1,0 +1,52 @@
+name: Release
+
+on:
+  push:
+    branches: ['main', 'staging']
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    name: Checks
+    uses: ./.github/workflows/checks.yml
+
+  release:
+    name: Start EAS release
+    needs: checks
+    runs-on: ubuntu-latest
+    # main only accepts commits that have been deployed to the staging environment.
+    environment: ${{ github.ref_name == 'main' && 'production' || 'staging' }}
+    env:
+      # app.config.ts requires these to be set when the EAS CLI reads the project config.
+      EXPO_PUBLIC_API_URL: ${{ vars.EXPO_PUBLIC_API_URL }}
+      EXPO_PUBLIC_API_KEY: ${{ secrets.EXPO_PUBLIC_API_KEY }}
+      EXPO_PUBLIC_GOOGLE_MAPS_API_KEY: ${{ secrets.EXPO_PUBLIC_GOOGLE_MAPS_API_KEY }}
+      PROFILE: ${{ github.ref_name == 'main' && 'production' || 'staging' }}
+      COMMIT_MESSAGE: ${{ github.event.head_commit.message }}
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22.x
+          cache: yarn
+
+      - name: Setup EAS
+        uses: expo/expo-github-action@v8
+        with:
+          eas-version: latest
+          token: ${{ secrets.EXPO_TOKEN }}
+
+      - name: Install dependencies
+        run: yarn install --frozen-lockfile
+
+      # Does not wait: builds and store processing can take hours. Follow the run on expo.dev.
+      - name: Start EAS workflow
+        run: |
+          subject="$(printf '%s' "$COMMIT_MESSAGE" | head -n 1)"
+          eas workflow:run ".eas/workflows/deploy-$PROFILE.yml" --non-interactive \
+            -F "message=${GITHUB_SHA::7} $subject"
