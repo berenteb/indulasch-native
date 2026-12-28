@@ -1,0 +1,119 @@
+# Started by .github/workflows/release.yml after the checks pass.
+# Per platform: a store build already exists for this native fingerprint -> OTA update,
+# otherwise -> new build, submitted to the App Store and Google Play production.
+name: Deploy production
+
+on:
+  workflow_dispatch:
+    inputs:
+      message:
+        type: string
+        description: Shown on the EAS update
+        required: false
+        default: Manual release
+
+concurrency:
+  group: production-release
+  cancel_in_progress: false
+
+defaults:
+  tools:
+    fastlane: 2.243.0
+
+jobs:
+  fingerprint:
+    name: Fingerprint
+    type: fingerprint
+    environment: production
+
+  find_android_build:
+    name: Find Android build
+    needs: [fingerprint]
+    type: get-build
+    params:
+      platform: android
+      profile: production
+      fingerprint_hash: ${{ needs.fingerprint.outputs.android_fingerprint_hash }}
+      wait_for_in_progress: true
+
+  build_android:
+    name: Build Android
+    needs: [find_android_build]
+    if: ${{ !needs.find_android_build.outputs.build_id }}
+    type: build
+    params:
+      platform: android
+      profile: production
+
+  submit_android:
+    name: Submit Android
+    needs: [build_android]
+    type: submit
+    params:
+      build_id: ${{ needs.build_android.outputs.build_id }}
+      profile: production
+
+  update_android:
+    name: Update Android
+    needs: [find_android_build]
+    if: ${{ needs.find_android_build.outputs.build_id }}
+    type: update
+    environment: production
+    params:
+      platform: android
+      channel: production
+      message: ${{ inputs.message }}
+
+  find_ios_build:
+    name: Find iOS build
+    needs: [fingerprint]
+    type: get-build
+    params:
+      platform: ios
+      profile: production
+      fingerprint_hash: ${{ needs.fingerprint.outputs.ios_fingerprint_hash }}
+      wait_for_in_progress: true
+
+  build_ios:
+    name: Build iOS
+    needs: [find_ios_build]
+    if: ${{ !needs.find_ios_build.outputs.build_id }}
+    type: build
+    params:
+      platform: ios
+      profile: production
+
+  submit_ios:
+    name: Submit iOS
+    needs: [build_ios]
+    type: submit
+    params:
+      build_id: ${{ needs.build_ios.outputs.build_id }}
+      profile: production
+
+  update_ios:
+    name: Update iOS
+    needs: [find_ios_build]
+    if: ${{ needs.find_ios_build.outputs.build_id }}
+    type: update
+    environment: production
+    params:
+      platform: ios
+      channel: production
+      message: ${{ inputs.message }}
+
+  # EAS only uploads to App Store Connect, so App Review is requested with Fastlane.
+  review_ios:
+    name: Submit iOS for App Review
+    needs: [build_ios, submit_ios]
+    environment: production
+    runs_on: macos-medium
+    env:
+      LC_ALL: en_US.UTF-8
+      LANG: en_US.UTF-8
+      APP_VERSION: ${{ needs.build_ios.outputs.app_version }}
+      BUILD_NUMBER: ${{ needs.build_ios.outputs.app_build_version }}
+    steps:
+      - uses: eas/checkout
+      - name: Submit for review
+        run: fastlane ios submit_review

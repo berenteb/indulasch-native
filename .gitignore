@@ -21,3 +21,7 @@ web-build/
 .metro-health-check*
 /googleplay-creds.json
 /ios
+
+# fastlane output
+/fastlane/README.md
+/fastlane/report.xml

@@ -14,6 +14,7 @@
     "build:android:staging": "eas build -p android -e staging",
     "submit:ios": "eas submit -p ios",
     "submit:android": "eas submit -p android",
+    "typecheck": "tsc --noEmit",
     "lint": "eslint .",
     "lint:fix": "eslint --fix",
     "format": "prettier -c .",
