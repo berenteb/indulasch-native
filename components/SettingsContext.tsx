@@ -56,7 +56,7 @@ export function SettingsProvider({ children }: PropsWithChildren) {
     };
 
     saveData();
-  }, [radius, hapticsEnabled]);
+  }, [radius, hapticsEnabled, departuresLimit]);
 
   useEffect(() => {
     if (!storageLoading) SplashScreen.hideAsync();
