@@ -10,9 +10,9 @@ import { cancelDepartureReminder, scheduleDepartureReminder } from './departureR
 
 const STORAGE_KEY = '@indulasch/liveActivity';
 
-/** Opens the details screen for this trip when the Live Activity is tapped. */
-function activityUrl(tripId: string) {
-  return `indulasch://details?departureTripId=${encodeURIComponent(tripId)}`;
+/** Opens the details screen for this trip and stop when the Live Activity is tapped. */
+function activityUrl(tripId: string, stopId: string) {
+  return `indulasch://details?departureTripId=${encodeURIComponent(tripId)}&departureStopId=${encodeURIComponent(stopId)}`;
 }
 
 /** What we need to keep refreshing an activity after the app restarts. */
@@ -241,7 +241,7 @@ export async function startActivity(departure: Departure): Promise<StoredActivit
     throw new Error('Departure already passed');
   }
 
-  const activity = activityFactory.start(props, activityUrl(departure.tripId), staleDate(props));
+  const activity = activityFactory.start(props, activityUrl(departure.tripId, departure.stopId), staleDate(props));
   const stored: StoredActivity = {
     activityId: activity.getId(),
     tripId: departure.tripId,
