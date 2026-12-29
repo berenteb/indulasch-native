@@ -1,0 +1,34 @@
+# Submits an already uploaded build for App Review, e.g. when that step failed in deploy-production.yml:
+# eas workflow:run .eas/workflows/submit-ios-review.yml -F app_version=1.7.0 -F build_number=27
+name: Submit iOS for App Review
+
+on:
+  workflow_dispatch:
+    inputs:
+      app_version:
+        type: string
+        description: Version of the uploaded build, e.g. 1.7.0
+        required: true
+      build_number:
+        type: string
+        description: Build number of the uploaded build, e.g. 27
+        required: true
+
+defaults:
+  tools:
+    fastlane: 2.243.0
+
+jobs:
+  review_ios:
+    name: Submit iOS for App Review
+    environment: production
+    runs_on: macos-medium
+    env:
+      LC_ALL: en_US.UTF-8
+      LANG: en_US.UTF-8
+      APP_VERSION: ${{ inputs.app_version }}
+      BUILD_NUMBER: ${{ inputs.build_number }}
+    steps:
+      - uses: eas/checkout
+      - name: Submit for review
+        run: fastlane ios submit_review
