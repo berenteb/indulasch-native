@@ -40,7 +40,8 @@
         "releaseStatus": "completed"
       },
       "ios": {
-        "ascAppId": "6446441021"
+        "ascAppId": "6446441021",
+        "groups": ["Staging"]
       }
     },
     "production": {
