@@ -11,8 +11,8 @@ platform :ios do
     app_version = ENV.fetch("APP_VERSION")
     build_number = ENV.fetch("BUILD_NUMBER")
 
-    # Reads APP_STORE_CONNECT_API_KEY_KEY_ID, _ISSUER_ID and _KEY from the EAS environment.
-    app_store_connect_api_key
+    # The key and issuer IDs are read from APP_STORE_CONNECT_API_KEY_KEY_ID and _ISSUER_ID.
+    app_store_connect_api_key(key_content: normalized_key(ENV.fetch("APP_STORE_CONNECT_API_KEY_KEY")))
 
     wait_for_build(app_version, build_number)
 
@@ -45,4 +45,14 @@ def wait_for_build(app_version, build_number)
     UI.message("Build #{app_version} (#{build_number}) is #{state}, checking again in 30s")
     sleep(30)
   end
+end
+
+# Restores the PEM layout of the .p8 key, which is lost when it is pasted into a single-line field.
+def normalized_key(value)
+  body = value.gsub('\n', "").gsub(/-----[^-]*-----/, "").gsub(/\s+/, "")
+  pem = "-----BEGIN PRIVATE KEY-----\n#{body.scan(/.{1,64}/).join("\n")}\n-----END PRIVATE KEY-----\n"
+  OpenSSL::PKey::EC.new(pem)
+  pem
+rescue OpenSSL::PKey::PKeyError
+  UI.user_error!("APP_STORE_CONNECT_API_KEY_KEY is not a valid .p8 key (#{body.length} characters without header and spaces, expected about 200)")
 end
