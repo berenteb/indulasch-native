@@ -1,64 +1,60 @@
 import { useRouter } from 'expo-router';
-import { Pressable, StyleSheet, useColorScheme } from 'react-native';
+import { Pressable, StyleSheet } from 'react-native';
 
 import { Departure } from '../../types/departures.type';
-import { Glass } from '../Glass';
-import { useThemeColor } from '../Themed';
-import { Headsign } from './Headsign';
-import { LiveActivityButton } from './LiveActivityButton';
-import { Route } from './Route';
-import { TimeText } from './TimeText';
+import { useLiveActivity } from '../LiveActivityContext';
+import { DepartureRow } from './DepartureRow';
+import { SwipeToPin } from './SwipeToPin';
 
 interface FieldProps {
   departure: Departure;
 }
 
 export function Field({ departure }: FieldProps) {
-  const backgroundColor = useThemeColor({}, 'contentBackground');
-  const scheme = useColorScheme() ?? 'light';
-  const frostTint = scheme === 'dark' ? 'rgba(255, 255, 255, 0.18)' : 'rgba(255, 255, 255, 0.72)';
   const router = useRouter();
-  const { style, headsign, alert, departureText, isDelayed } = departure;
+  const { available, activeTripId, activeStopId, toggle } = useLiveActivity();
+  const { style, headsign, stopName, alert, departureText } = departure;
+  const pinned = available && activeTripId === departure.tripId && activeStopId === departure.stopId;
+
   return (
-    <Glass
-      isInteractive
-      tintColor={frostTint}
-      glassEffectStyle='regular'
-      fallback='solid'
-      fallbackColor={backgroundColor}
-      style={styles.glass}
-    >
+    <SwipeToPin enabled={available} pinned={pinned} onToggle={() => toggle(departure)}>
       <Pressable
         onPress={() => {
           router.push({
             pathname: 'details',
-            params: { departureTripId: departure.tripId },
+            params: { departureTripId: departure.tripId, departureStopId: departure.stopId },
           });
         }}
-        style={styles.pressable}
+        style={({ pressed }) => pressed && styles.pressed}
         accessibilityRole='button'
+        accessibilityLabel={[
+          style.icon.text,
+          `irány: ${headsign}`,
+          `innen indul: ${stopName}`,
+          departureText,
+          !!alert && alert.length > 0 && 'figyelmeztetés',
+        ]
+          .filter(Boolean)
+          .join(', ')}
+        accessibilityState={{ selected: pinned }}
+        // The swipe is not reachable with VoiceOver, so it is offered as a custom action too.
+        accessibilityActions={
+          available
+            ? [{ name: 'togglePin', label: pinned ? 'Követés leállítása' : 'Követés a zárolási képernyőn' }]
+            : undefined
+        }
+        onAccessibilityAction={({ nativeEvent }) => {
+          if (nativeEvent.actionName === 'togglePin') toggle(departure);
+        }}
       >
-        <Route style={style} alert={alert} />
-        <Headsign headsign={headsign} />
-        <TimeText departureText={departureText} isDelayed={isDelayed} />
-        <LiveActivityButton departure={departure} />
+        <DepartureRow departure={departure} pinned={pinned} />
       </Pressable>
-    </Glass>
+    </SwipeToPin>
   );
 }
 
 const styles = StyleSheet.create({
-  glass: {
-    marginTop: 10,
-    borderRadius: 16,
-    width: '100%',
-  },
-  pressable: {
-    paddingHorizontal: 8,
-    paddingVertical: 8,
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    gap: 20,
+  pressed: {
+    opacity: 0.7,
   },
 });

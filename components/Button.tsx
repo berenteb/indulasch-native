@@ -14,14 +14,17 @@ interface ButtonProps {
 
 export function Button({ onPress, leftIcon, rightIcon, style, children }: ButtonProps) {
   const backgroundColor = useThemeColor({}, 'theme');
-  const color = 'white';
+  const contentBackground = useThemeColor({}, 'contentBackground');
+  const tint = useThemeColor({}, 'tint');
   const isIconOnly = !children && (!!leftIcon || !!rightIcon);
+  // Icon buttons float over the map: neutral glass, tinted enough to keep the icon legible. Labeled buttons keep the solid accent.
+  const color = isIconOnly ? tint : 'white';
 
   return (
     <Glass
       isInteractive
-      tintColor={backgroundColor}
-      fallbackColor={backgroundColor}
+      tintColor={isIconOnly ? contentBackground + 'CC' : backgroundColor}
+      fallbackColor={isIconOnly ? contentBackground : backgroundColor}
       style={[styles.button, isIconOnly && styles.iconOnly, style]}
     >
       <Pressable

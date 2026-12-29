@@ -1,7 +1,6 @@
 import FontAwesome from '@expo/vector-icons/FontAwesome';
-import { DarkTheme, DefaultTheme, ThemeProvider } from '@react-navigation/native';
 import { useFonts } from 'expo-font';
-import { SplashScreen, Stack } from 'expo-router';
+import { DarkTheme, DefaultTheme, SplashScreen, Stack, ThemeProvider } from 'expo-router';
 import { useEffect } from 'react';
 import { useColorScheme } from 'react-native';
 import { QueryClient, QueryClientProvider } from 'react-query';
@@ -46,6 +45,7 @@ export default function RootLayout() {
                 <Stack.Screen name='index' />
                 <Stack.Screen name='details' />
                 <Stack.Screen name='settings' />
+                <Stack.Screen name='pin-intro' options={{ presentation: 'modal' }} />
               </Stack>
             </ThemeProvider>
           </LiveActivityProvider>
