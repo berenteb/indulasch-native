@@ -1,6 +1,5 @@
-import { StyleSheet, useColorScheme, type StyleProp, type ViewStyle } from 'react-native';
+import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
-import { Glass } from './Glass';
 import { useThemeColor } from './Themed';
 
 interface ContentProps {
@@ -8,21 +7,10 @@ interface ContentProps {
   style?: StyleProp<ViewStyle>;
 }
 
+/** Solid on purpose: Liquid Glass is for controls floating above content, and turns gray on a plain background. */
 export function Content({ style, children }: ContentProps) {
   const backgroundColor = useThemeColor({}, 'contentBackground');
-  const scheme = useColorScheme() ?? 'light';
-  const frostTint = scheme === 'dark' ? 'rgba(255, 255, 255, 0.18)' : 'rgba(255, 255, 255, 0.72)';
-  return (
-    <Glass
-      style={[styles.container, style]}
-      tintColor={frostTint}
-      glassEffectStyle='regular'
-      fallback='solid'
-      fallbackColor={backgroundColor}
-    >
-      {children}
-    </Glass>
-  );
+  return <View style={[styles.container, { backgroundColor }, style]}>{children}</View>;
 }
 
 const styles = StyleSheet.create({

@@ -1,4 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { isRunningInExpoGo, requireOptionalNativeModule } from 'expo';
 import type { LiveActivity, LiveActivityFactory } from 'expo-widgets';
 import { Platform } from 'react-native';
 
@@ -7,12 +8,13 @@ import { Departure, TripDeparture } from '../types/departures.type';
 import type { DepartureActivityProps } from '../widgets/DepartureActivity';
 import { BkkService } from './bkk.service';
 import { cancelDepartureReminder, scheduleDepartureReminder } from './departureReminder.service';
+import { createPreviewActivityFactory } from './previewActivity';
 
 const STORAGE_KEY = '@indulasch/liveActivity';
 
-/** Opens the details screen for this trip when the Live Activity is tapped. */
-function activityUrl(tripId: string) {
-  return `indulasch://details?departureTripId=${encodeURIComponent(tripId)}`;
+/** Opens the details screen for this trip and stop when the Live Activity is tapped. */
+function activityUrl(tripId: string, stopId: string) {
+  return `indulasch://details?departureTripId=${encodeURIComponent(tripId)}&departureStopId=${encodeURIComponent(stopId)}`;
 }
 
 /** What we need to keep refreshing an activity after the app restarts. */
@@ -25,19 +27,26 @@ export type StoredActivity = {
   departure: Departure;
 };
 
-let factory: LiveActivityFactory<DepartureActivityProps> | null | undefined;
+type ActivityFactory = Pick<LiveActivityFactory<DepartureActivityProps>, 'start' | 'getInstances'>;
+
+let factory: ActivityFactory | null | undefined;
 const bkkService = new BkkService();
 
+/** PR previews run in Expo Go, where the feature is simulated. Never true in a build of the app. */
+const isPreview = Platform.OS === 'ios' && isRunningInExpoGo();
+
 /**
- * Loads expo-widgets lazily: it is iOS-only (its native module is missing on Android and would throw
- * on import), and keeping it out of the startup path means app launch does not pay for it.
+ * Loads expo-widgets lazily, so app launch does not pay for it. The native module is checked first:
+ * it is missing on Android and in Expo Go, and a module that throws while loading is reported as a
+ * fatal error by Metro even inside a try/catch.
  */
 function getFactory() {
   if (factory !== undefined) return factory;
-  if (Platform.OS !== 'ios') return (factory = null);
+  if (isPreview) return (factory = createPreviewActivityFactory());
+  if (Platform.OS !== 'ios' || !requireOptionalNativeModule('ExpoWidgets')) return (factory = null);
   try {
     // eslint-disable-next-line @typescript-eslint/no-require-imports
-    factory = require('../widgets/DepartureActivity').default as LiveActivityFactory<DepartureActivityProps>;
+    factory = require('../widgets/DepartureActivity').default as ActivityFactory;
   } catch (e) {
     console.warn('Live Activities unavailable', e);
     factory = null;
@@ -46,7 +55,7 @@ function getFactory() {
 }
 
 export function isLiveActivityAvailable() {
-  return Platform.OS === 'ios' && areActivitiesEnabled();
+  return isPreview || (areActivitiesEnabled() && getFactory() !== null);
 }
 
 function formatTime(ms: number) {
@@ -241,7 +250,7 @@ export async function startActivity(departure: Departure): Promise<StoredActivit
     throw new Error('Departure already passed');
   }
 
-  const activity = activityFactory.start(props, activityUrl(departure.tripId), staleDate(props));
+  const activity = activityFactory.start(props, activityUrl(departure.tripId, departure.stopId), staleDate(props));
   const stored: StoredActivity = {
     activityId: activity.getId(),
     tripId: departure.tripId,

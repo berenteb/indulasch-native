@@ -3,12 +3,14 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Field } from '../components/departures/Field';
 import { ErrorMessage } from '../components/ErrorMessage';
+import { useLiveActivity } from '../components/LiveActivityContext';
 import { useLocationContext } from '../components/LocationContext';
 import { Logo } from '../components/Logo';
 import { Screen } from '../components/Screen';
 import { SettingsButton } from '../components/SettingsButton';
 import { Text, useThemeColor, View } from '../components/Themed';
 import { TitleBar } from '../components/TitleBar';
+import { usePinIntro } from '../components/usePinIntro';
 import { useDepartures } from '../network/useDepartures';
 
 export default function Index() {
@@ -16,6 +18,9 @@ export default function Index() {
   const backgroundColor = useThemeColor({}, 'homeBackground');
   const { bottom } = useSafeAreaInsets();
   const { data, isLoading, refetch, isError } = useDepartures();
+  const { available } = useLiveActivity();
+  // Waits for departures, so it neither covers the location prompt nor explains an empty list.
+  usePinIntro(available && !!data?.departures.length);
   return (
     <Screen style={{ backgroundColor }}>
       <TitleBar>
@@ -39,8 +44,9 @@ export default function Index() {
             />
           )}
           {isError && <ErrorMessage message='Nem sikerült lekérdezni az indulásokat.' iconName='error' />}
-          {data?.departures.map((d, i) => (
-            <Field departure={d} key={i} />
+          {data?.departures.map((d) => (
+            // Stable across refreshes, so a row keeps its departure while it is being swiped.
+            <Field departure={d} key={`${d.tripId}-${d.stopId}-${d.scheduled}`} />
           ))}
           {data?.departures.length === 0 && (
             <Text style={{ textAlign: 'center', marginTop: 50 }}>Nincsenek indulások a közelben.</Text>

@@ -1,16 +1,20 @@
-import { Stack } from 'expo-router';
-import { ScrollView, StyleSheet } from 'react-native';
+import { MaterialIcons } from '@expo/vector-icons';
+import { Stack, useRouter } from 'expo-router';
+import { Pressable, ScrollView, StyleSheet } from 'react-native';
 
 import { Content } from '../components/Content';
 import { SliderField } from '../components/form/SliderField';
 import { SwitchField } from '../components/form/SwitchField';
 import { Impressum } from '../components/Impressum';
+import { useLiveActivity } from '../components/LiveActivityContext';
 import { useSettingsContext } from '../components/SettingsContext';
-import { useThemeColor } from '../components/Themed';
+import { Text, useThemeColor } from '../components/Themed';
 
 export default function Settings() {
   const { setRadius, radius, hapticsEnabled, setHapticsEnabled, departuresLimit, setDeparturesLimit } =
     useSettingsContext();
+  const router = useRouter();
+  const { available } = useLiveActivity();
   const textColor = useThemeColor({}, 'primaryText');
   const tint = useThemeColor({}, 'tint');
   const backgroundColor = useThemeColor({}, 'screenBackground');
@@ -54,6 +58,18 @@ export default function Settings() {
           />
           <SwitchField value={hapticsEnabled} onValueChange={setHapticsEnabled} label='Haptikus visszajelzések' />
         </Content>
+        {available && (
+          <Content>
+            <Pressable
+              onPress={() => router.push('/pin-intro')}
+              style={({ pressed }) => [styles.link, pressed && styles.pressed]}
+              accessibilityRole='button'
+            >
+              <Text>Hogyan működik a követés?</Text>
+              <MaterialIcons name='chevron-right' size={24} color={tint} />
+            </Pressable>
+          </Content>
+        )}
         <Impressum />
       </ScrollView>
     </>
@@ -63,6 +79,14 @@ export default function Settings() {
 const styles = StyleSheet.create({
   scroll: {
     flex: 1,
+  },
+  link: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  pressed: {
+    opacity: 0.7,
   },
   contentContainer: {
     paddingBottom: 24,

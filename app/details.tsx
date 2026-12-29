@@ -4,9 +4,9 @@ import { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, ScrollView, StyleSheet, View } from 'react-native';
 
 import { Content } from '../components/Content';
-import { Headsign } from '../components/departures/Headsign';
 import { LiveActivityButton } from '../components/departures/LiveActivityButton';
 import { Route } from '../components/departures/Route';
+import { StopToDestination } from '../components/departures/StopToDestination';
 import { TimeText } from '../components/departures/TimeText';
 import { useLocationContext } from '../components/LocationContext';
 import { Text, useThemeColor } from '../components/Themed';
@@ -31,14 +31,16 @@ export default function Details() {
   const router = useRouter();
   const params = useLocalSearchParams();
   const tripId = paramValue(params.departureTripId);
+  const stopId = paramValue(params.departureStopId);
   const { ready: locationReady, granted, location } = useLocationContext();
   const departures = useDepartures();
   const tripDetails = useTripDetails(tripId);
 
   const fromList = useMemo(() => {
     if (!tripId) return undefined;
-    return departures.data?.departures.find((d) => d.tripId === tripId);
-  }, [tripId, departures.data?.departures]);
+    // One trip can be listed at several nearby stops, so the stop is matched too when it is known.
+    return departures.data?.departures.find((d) => d.tripId === tripId && (!stopId || d.stopId === stopId));
+  }, [tripId, stopId, departures.data?.departures]);
 
   // undefined = still resolving; null = gone → list
   const [selectedDeparture, setSelectedDeparture] = useState<Departure | null | undefined>(undefined);
@@ -65,7 +67,7 @@ export default function Details() {
       const stored = await loadStoredActivity();
       if (cancelled) return;
 
-      if (stored?.tripId !== tripId) {
+      if (stored?.tripId !== tripId || (stopId && stored.stopId !== stopId)) {
         setSelectedDeparture(null);
         return;
       }
@@ -86,7 +88,7 @@ export default function Details() {
     return () => {
       cancelled = true;
     };
-  }, [tripId, fromList, locationReady, granted, location, departures.isFetched, departures.error]);
+  }, [tripId, stopId, fromList, locationReady, granted, location, departures.isFetched, departures.error]);
 
   useEffect(() => {
     if (selectedDeparture === null) {
@@ -113,7 +115,7 @@ export default function Details() {
     );
   }
 
-  const { style, isDelayed, headsign, alert, departureText } = selectedDeparture;
+  const { style, isDelayed, headsign, stopName, alert, departureText } = selectedDeparture;
   const vehicle = tripDetails.data?.entry?.vehicle;
   const vehicleLocation = vehicle?.location;
 
@@ -141,7 +143,7 @@ export default function Details() {
             <Route style={style} />
             <TimeText isDelayed={isDelayed} departureText={departureText} />
           </View>
-          <Headsign headsign={headsign} style={styles.headsign} />
+          <StopToDestination stopName={stopName} headsign={headsign} />
           {!!alert && alert.length > 0 && (
             <View style={styles.alertsContainer}>
               <View style={styles.alertsTitleContainer}>
@@ -195,10 +197,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-  },
-  headsign: {
-    textAlign: 'left',
-    flex: 0,
   },
   alertsContainer: {
     gap: 5,
