@@ -51,7 +51,7 @@ export default function Settings() {
             helperText={`${radius}m`}
             value={radius}
             onValueChange={setRadius}
-            label='Hatósugár (méter)'
+            label='Hatósugár a jelenlegi hely körül (méter)'
             step={100}
             minimumValue={100}
             maximumValue={2000}

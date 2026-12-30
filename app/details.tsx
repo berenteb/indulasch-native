@@ -9,6 +9,7 @@ import { Route } from '../components/departures/Route';
 import { StopToDestination } from '../components/departures/StopToDestination';
 import { TimeText } from '../components/departures/TimeText';
 import { useLocationContext } from '../components/LocationContext';
+import { usePlaces } from '../components/PlaceContext';
 import { Text, useThemeColor } from '../components/Themed';
 import { VehicleMap } from '../components/VehicleMap';
 import { useDepartures } from '../network/useDepartures';
@@ -33,6 +34,7 @@ export default function Details() {
   const tripId = paramValue(params.departureTripId);
   const stopId = paramValue(params.departureStopId);
   const { ready: locationReady, granted, location } = useLocationContext();
+  const { selectedStop } = usePlaces();
   const departures = useDepartures();
   const tripDetails = useTripDetails(tripId);
 
@@ -56,11 +58,11 @@ export default function Details() {
       return;
     }
 
-    if (!locationReady) return;
+    if (!selectedStop && !locationReady) return;
 
-    const canQueryNearby = granted && !!location;
-    const nearbySettled = !canQueryNearby || departures.isFetched || !!departures.error;
-    if (!nearbySettled) return;
+    const canQueryList = !!selectedStop || (granted && !!location);
+    const listSettled = !canQueryList || departures.isFetched || !!departures.error;
+    if (!listSettled) return;
 
     let cancelled = false;
     void (async () => {
@@ -88,7 +90,17 @@ export default function Details() {
     return () => {
       cancelled = true;
     };
-  }, [tripId, stopId, fromList, locationReady, granted, location, departures.isFetched, departures.error]);
+  }, [
+    tripId,
+    stopId,
+    fromList,
+    selectedStop,
+    locationReady,
+    granted,
+    location,
+    departures.isFetched,
+    departures.error,
+  ]);
 
   useEffect(() => {
     if (selectedDeparture === null) {

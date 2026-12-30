@@ -6,6 +6,8 @@ import { ErrorMessage } from '../components/ErrorMessage';
 import { useLiveActivity } from '../components/LiveActivityContext';
 import { useLocationContext } from '../components/LocationContext';
 import { Logo } from '../components/Logo';
+import { PlaceBar } from '../components/PlaceBar';
+import { usePlaces } from '../components/PlaceContext';
 import { Screen } from '../components/Screen';
 import { SettingsButton } from '../components/SettingsButton';
 import { Text, useThemeColor, View } from '../components/Themed';
@@ -14,7 +16,8 @@ import { usePinIntro } from '../components/usePinIntro';
 import { useDepartures } from '../network/useDepartures';
 
 export default function Index() {
-  const { granted } = useLocationContext();
+  const { ready, granted, servicesEnabled } = useLocationContext();
+  const { selectedStop } = usePlaces();
   const backgroundColor = useThemeColor({}, 'homeBackground');
   const { bottom } = useSafeAreaInsets();
   const { data, isLoading, refetch, isError } = useDepartures();
@@ -28,6 +31,7 @@ export default function Index() {
         <Logo width={222} height={40} style={{ flexShrink: 1, maxWidth: '100%' }} />
         <SettingsButton />
       </TitleBar>
+      <PlaceBar />
       <ScrollView refreshControl={<RefreshControl refreshing={isLoading} onRefresh={() => void refetch()} />}>
         <View
           style={[
@@ -37,11 +41,14 @@ export default function Index() {
             },
           ]}
         >
-          {!granted && (
+          {!selectedStop && ready && !granted && (
             <ErrorMessage
               message='Engedélyezned kell a helymeghatározást az eszköz beállításaiban!'
               iconName='location-off'
             />
+          )}
+          {!selectedStop && granted && !servicesEnabled && (
+            <ErrorMessage message='Kapcsold be a helymeghatározást az eszközön!' iconName='location-off' />
           )}
           {isError && <ErrorMessage message='Nem sikerült lekérdezni az indulásokat.' iconName='error' />}
           {data?.departures.map((d) => (
@@ -49,7 +56,9 @@ export default function Index() {
             <Field departure={d} key={`${d.tripId}-${d.stopId}-${d.scheduled}`} />
           ))}
           {data?.departures.length === 0 && (
-            <Text style={{ textAlign: 'center', marginTop: 50 }}>Nincsenek indulások a közelben.</Text>
+            <Text style={{ textAlign: 'center', marginTop: 50 }}>
+              {selectedStop ? 'Innen most nem indul járat.' : 'Nincsenek indulások a közelben.'}
+            </Text>
           )}
         </View>
       </ScrollView>
