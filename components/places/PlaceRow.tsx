@@ -14,11 +14,21 @@ interface PlaceRowProps {
   detail?: string;
   selected?: boolean;
   onPress: () => void;
-  /** Offers removal to screen readers, which cannot swipe the row. */
-  onRemove?: () => void;
+  saved?: boolean;
+  /** Offers saving and removal to screen readers, which cannot swipe the row. */
+  onToggleSaved?: () => void;
 }
 
-export function PlaceRow({ icon, name, lines = [], detail, selected = false, onPress, onRemove }: PlaceRowProps) {
+export function PlaceRow({
+  icon,
+  name,
+  lines = [],
+  detail,
+  selected = false,
+  onPress,
+  saved = false,
+  onToggleSaved,
+}: PlaceRowProps) {
   const backgroundColor = useThemeColor({}, 'sheetContentBackground');
   const secondaryText = useThemeColor({}, 'secondaryText');
   const tint = useThemeColor({}, 'tint');
@@ -30,13 +40,18 @@ export function PlaceRow({ icon, name, lines = [], detail, selected = false, onP
       onPress={onPress}
       style={({ pressed }) => [styles.row, { backgroundColor }, pressed && styles.pressed]}
       accessibilityRole='button'
-      accessibilityLabel={[name, detail, lines.length > 0 && `járatok: ${lines.map((l) => l.icon.text).join(', ')}`]
+      accessibilityLabel={[
+        name,
+        saved && 'mentett',
+        detail,
+        lines.length > 0 && `járatok: ${lines.map((l) => l.icon.text).join(', ')}`,
+      ]
         .filter(Boolean)
         .join(', ')}
       accessibilityState={{ selected }}
-      accessibilityActions={onRemove ? [{ name: 'remove', label: 'Törlés' }] : undefined}
+      accessibilityActions={onToggleSaved ? [{ name: 'toggleSaved', label: saved ? 'Törlés' : 'Mentés' }] : undefined}
       onAccessibilityAction={({ nativeEvent }) => {
-        if (nativeEvent.actionName === 'remove') onRemove?.();
+        if (nativeEvent.actionName === 'toggleSaved') onToggleSaved?.();
       }}
     >
       <MaterialIcons name={icon} size={22} color={tint} />

@@ -8,18 +8,19 @@ const STORAGE_KEY = '@indulasch/places';
 type PlacesState = {
   /** Newest first. */
   savedStops: StopGroup[];
-  selectedId: string | null;
+  /** Kept apart from the saved ones, because a stop can be watched without saving it. */
+  selectedStop: StopGroup | null;
 };
 
 type PlaceContextType = {
   savedStops: StopGroup[];
   /** The stop whose departures are shown, or null for the current location. */
   selectedStop: StopGroup | null;
-  /** Also saves the stop if it is new. */
   selectStop: (stop: StopGroup) => void;
   selectCurrentLocation: () => void;
-  /** Removing the selected stop goes back to the current location. */
-  removeStop: (id: string) => void;
+  isSaved: (id: string) => boolean;
+  /** Saves the stop, or removes it if it is already saved. Does not change which stop is shown. */
+  toggleSaved: (stop: StopGroup) => void;
 };
 
 const PlaceContext = createContext<PlaceContextType>({
@@ -27,20 +28,21 @@ const PlaceContext = createContext<PlaceContextType>({
   selectedStop: null,
   selectStop: () => {},
   selectCurrentLocation: () => {},
-  removeStop: () => {},
+  isSaved: () => false,
+  toggleSaved: () => {},
 });
 
 export function PlaceProvider({ children }: PropsWithChildren) {
   const [loading, setLoading] = useState(true);
-  const [{ savedStops, selectedId }, setPlaces] = useState<PlacesState>({ savedStops: [], selectedId: null });
+  const [{ savedStops, selectedStop }, setPlaces] = useState<PlacesState>({ savedStops: [], selectedStop: null });
 
   useEffect(() => {
     const load = async () => {
       try {
         const stored = await AsyncStorage.getItem(STORAGE_KEY);
         if (!stored) return;
-        const { savedStops, selectedId } = JSON.parse(stored);
-        setPlaces({ savedStops: savedStops ?? [], selectedId: selectedId ?? null });
+        const { savedStops, selectedStop } = JSON.parse(stored);
+        setPlaces({ savedStops: savedStops ?? [], selectedStop: selectedStop ?? null });
       } catch (e) {
         console.error('Error loading places:', e);
       }
@@ -50,10 +52,10 @@ export function PlaceProvider({ children }: PropsWithChildren) {
 
   useEffect(() => {
     if (loading) return;
-    AsyncStorage.setItem(STORAGE_KEY, JSON.stringify({ savedStops, selectedId })).catch((e) =>
+    AsyncStorage.setItem(STORAGE_KEY, JSON.stringify({ savedStops, selectedStop })).catch((e) =>
       console.error('Error saving places:', e)
     );
-  }, [loading, savedStops, selectedId]);
+  }, [loading, savedStops, selectedStop]);
 
   // The location prompt depends on the selected place, so nothing below may start before it is known.
   if (loading) return null;
@@ -62,17 +64,16 @@ export function PlaceProvider({ children }: PropsWithChildren) {
     <PlaceContext.Provider
       value={{
         savedStops,
-        selectedStop: savedStops.find(({ id }) => id === selectedId) ?? null,
-        selectStop: (stop) =>
-          setPlaces(({ savedStops }) => ({
-            savedStops: savedStops.some(({ id }) => id === stop.id) ? savedStops : [stop, ...savedStops],
-            selectedId: stop.id,
-          })),
-        selectCurrentLocation: () => setPlaces(({ savedStops }) => ({ savedStops, selectedId: null })),
-        removeStop: (removedId) =>
-          setPlaces(({ savedStops, selectedId }) => ({
-            savedStops: savedStops.filter(({ id }) => id !== removedId),
-            selectedId: selectedId === removedId ? null : selectedId,
+        selectedStop,
+        selectStop: (selectedStop) => setPlaces((places) => ({ ...places, selectedStop })),
+        selectCurrentLocation: () => setPlaces((places) => ({ ...places, selectedStop: null })),
+        isSaved: (stopId) => savedStops.some(({ id }) => id === stopId),
+        toggleSaved: (stop) =>
+          setPlaces(({ savedStops, selectedStop }) => ({
+            savedStops: savedStops.some(({ id }) => id === stop.id)
+              ? savedStops.filter(({ id }) => id !== stop.id)
+              : [stop, ...savedStops],
+            selectedStop,
           })),
       }}
     >

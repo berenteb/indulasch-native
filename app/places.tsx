@@ -28,7 +28,7 @@ function Section({ title, children }: PropsWithChildren<{ title: string }>) {
   );
 }
 
-/** Bottom sheet for choosing whose departures the home screen lists. Choosing a stop also saves it. */
+/** Bottom sheet for choosing whose departures the home screen lists. Swiping a stop saves it, or removes a saved one. */
 export default function Places() {
   const router = useRouter();
   const { bottom } = useSafeAreaInsets();
@@ -38,17 +38,42 @@ export default function Places() {
   const secondaryText = useThemeColor({}, 'secondaryText');
   const tint = useThemeColor({}, 'tint');
   const red = useThemeColor({}, 'red');
-  const { savedStops, selectedStop, selectStop, selectCurrentLocation, removeStop } = usePlaces();
+  const theme = useThemeColor({}, 'theme');
+  const { savedStops, selectedStop, selectStop, selectCurrentLocation, isSaved, toggleSaved } = usePlaces();
   const { granted, requestPermission } = useLocationContext();
   const [text, setText] = useState('');
   const search = useStopSearch(text);
   const nearby = useNearbyStops();
-  const nearbyStops = nearby.data?.filter(({ id }) => !savedStops.some((saved) => saved.id === id)) ?? [];
+  const nearbyStops = nearby.data?.filter(({ id }) => !isSaved(id) && id !== selectedStop?.id) ?? [];
 
-  const choose = (stop: StopGroup) => {
+  const stopRow = (stop: StopGroup, detail?: string) => {
     // Only the stop itself is stored; a nearby result also carries its distance.
-    selectStop({ id: stop.id, name: stop.name, lat: stop.lat, lon: stop.lon, lines: stop.lines });
-    router.back();
+    const { id, name, lat, lon, lines } = stop;
+    const saved = isSaved(id);
+    const place = { id, name, lat, lon, lines };
+    return (
+      <SwipeAction
+        key={id}
+        icon={saved ? 'delete' : 'star'}
+        label={saved ? 'Törlés' : 'Mentés'}
+        color={saved ? red : theme}
+        onAction={() => toggleSaved(place)}
+      >
+        <PlaceRow
+          icon={saved ? 'star' : 'place'}
+          name={name}
+          lines={lines}
+          detail={detail}
+          selected={id === selectedStop?.id}
+          onPress={() => {
+            selectStop(place);
+            router.back();
+          }}
+          saved={saved}
+          onToggleSaved={() => toggleSaved(place)}
+        />
+      </SwipeAction>
+    );
   };
 
   return (
@@ -95,16 +120,7 @@ export default function Places() {
           {!search.isError && !search.isSearching && search.stops?.length === 0 && (
             <Text style={[styles.message, { color: secondaryText }]}>Nincs ilyen nevű megálló.</Text>
           )}
-          {search.stops?.map((stop) => (
-            <PlaceRow
-              key={stop.id}
-              icon='place'
-              name={stop.name}
-              lines={stop.lines}
-              selected={stop.id === selectedStop?.id}
-              onPress={() => choose(stop)}
-            />
-          ))}
+          {search.stops?.map((stop) => stopRow(stop))}
         </>
       ) : (
         <>
@@ -117,27 +133,12 @@ export default function Places() {
               router.back();
             }}
           />
+          {selectedStop && !isSaved(selectedStop.id) && stopRow(selectedStop)}
+          {savedStops.length === 0 && (
+            <Text style={[styles.sectionTitle, { color: secondaryText }]}>Húzz balra egy megállót a mentéshez.</Text>
+          )}
           {savedStops.length > 0 && (
-            <Section title='Mentett megállók'>
-              {savedStops.map((stop) => (
-                <SwipeAction
-                  key={stop.id}
-                  icon='delete'
-                  label='Törlés'
-                  color={red}
-                  onAction={() => removeStop(stop.id)}
-                >
-                  <PlaceRow
-                    icon='place'
-                    name={stop.name}
-                    lines={stop.lines}
-                    selected={stop.id === selectedStop?.id}
-                    onPress={() => choose(stop)}
-                    onRemove={() => removeStop(stop.id)}
-                  />
-                </SwipeAction>
-              ))}
-            </Section>
+            <Section title='Mentett megállók'>{savedStops.map((stop) => stopRow(stop))}</Section>
           )}
           {!granted && (
             <Section title='Közeli megállók'>
@@ -150,16 +151,7 @@ export default function Places() {
           )}
           {granted && nearbyStops.length > 0 && (
             <Section title='Közeli megállók'>
-              {nearbyStops.map((stop) => (
-                <PlaceRow
-                  key={stop.id}
-                  icon='place'
-                  name={stop.name}
-                  lines={stop.lines}
-                  detail={formatDistance(stop.distance)}
-                  onPress={() => choose(stop)}
-                />
-              ))}
+              {nearbyStops.map((stop) => stopRow(stop, formatDistance(stop.distance)))}
             </Section>
           )}
         </>
