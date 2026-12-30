@@ -9,6 +9,8 @@ export default {
     contentBackground: '#FFFFFF',
     homeBackground: '#F5F5DC',
     screenBackground: '#EDF2F7',
+    sheetBackground: '#EDF2F7',
+    sheetContentBackground: '#FFFFFF',
     tint: themeColor,
     red: '#E53E3E',
     green: '#38A169',
@@ -20,6 +22,9 @@ export default {
     contentBackground: '#161B1E',
     homeBackground: '#000000',
     screenBackground: '#000000',
+    // Lighter than the screen, so the edge of a sheet is visible over it.
+    sheetBackground: '#161B1E',
+    sheetContentBackground: '#262D31',
     tint: themeColorDark,
     red: '#F56565',
     green: '#68D391',
