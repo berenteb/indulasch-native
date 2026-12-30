@@ -21,6 +21,28 @@ export type ListEntity = {
   stopTimes?: StopTimesEntity[] | null;
 };
 
+export type StopDeparturesData = {
+  limitExceeded: boolean;
+  entry: {
+    stopId: string;
+    stopTimes?: StopTimesEntity[] | null;
+  };
+  references: References;
+};
+
+export type SearchData = {
+  entry: {
+    query: string;
+    stopIds?: string[] | null;
+  };
+  references: References;
+};
+
+export type NearbyStopsData = {
+  list?: Stop[] | null;
+  references: References;
+};
+
 export type StopTimesEntity = {
   stopId: string;
   stopHeadsign: string;
@@ -116,7 +138,7 @@ export interface Stop {
   direction: string;
   description: string;
   locationType: number;
-  parentStationId: string;
+  parentStationId?: string;
   type: string;
   wheelchairBoarding: boolean;
   routeIds?: string[] | null;

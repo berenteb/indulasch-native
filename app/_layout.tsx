@@ -7,6 +7,7 @@ import { QueryClient, QueryClientProvider } from 'react-query';
 
 import { LiveActivityProvider } from '../components/LiveActivityContext';
 import { LocationProvider } from '../components/LocationContext';
+import { PlaceProvider } from '../components/PlaceContext';
 import { SettingsProvider } from '../components/SettingsContext';
 
 export { ErrorBoundary } from '../components/ErrorBoundary';
@@ -37,20 +38,31 @@ export default function RootLayout() {
 
   return (
     <QueryClientProvider client={queryClient}>
-      <SettingsProvider>
-        <LocationProvider>
-          <LiveActivityProvider>
-            <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
-              <Stack screenOptions={{ headerShown: false }}>
-                <Stack.Screen name='index' />
-                <Stack.Screen name='details' />
-                <Stack.Screen name='settings' />
-                <Stack.Screen name='pin-intro' options={{ presentation: 'modal' }} />
-              </Stack>
-            </ThemeProvider>
-          </LiveActivityProvider>
-        </LocationProvider>
-      </SettingsProvider>
+      <PlaceProvider>
+        <SettingsProvider>
+          <LocationProvider>
+            <LiveActivityProvider>
+              <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
+                <Stack screenOptions={{ headerShown: false }}>
+                  <Stack.Screen name='index' />
+                  <Stack.Screen name='details' />
+                  <Stack.Screen name='settings' />
+                  <Stack.Screen name='pin-intro' options={{ presentation: 'modal' }} />
+                  <Stack.Screen
+                    name='places'
+                    options={{
+                      presentation: 'formSheet',
+                      sheetAllowedDetents: [0.6, 1],
+                      sheetGrabberVisible: true,
+                      sheetCornerRadius: 24,
+                    }}
+                  />
+                </Stack>
+              </ThemeProvider>
+            </LiveActivityProvider>
+          </LocationProvider>
+        </SettingsProvider>
+      </PlaceProvider>
     </QueryClientProvider>
   );
 }
